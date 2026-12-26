@@ -28,7 +28,9 @@
   .grid button.empty { background: #2a2a2a; color: #777; }
   .bottom { padding: 12px 14px; display: flex; gap: 10px; }
   .bottom button { flex: 1; font-size: 18px; padding: 14px; }
-  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; background: #1b1b1b; border-top: 1px solid #333; }
+  #player { position: relative; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; background: rgba(27,27,27,.95); border-top: 1px solid #333; position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 60%; overflow: auto; }
+  #player.tools-off .toolbar { display: none; }
   .toolbar button { padding: 10px 14px; font-size: 16px; }
   .toolbar .label { font-size: 15px; color: #aaa; }
   .pad { display: flex; gap: 6px; }
@@ -80,6 +82,7 @@
   <header>
     <button class="ghost" id="btnBack">Geri</button>
     <h1 class="title" id="title"></h1>
+    <button class="ghost" id="btnTools">Ayarlar</button>
     <span class="timerLabel" data-timer></span>
   </header>
   <div id="stage"><div id="zoomBox"></div></div>
@@ -331,6 +334,11 @@
   // ---------- Video ve geri ----------
   $('btnVideo').addEventListener('click', () => openFile('video.mp4', 'Video'));
   $('btnBack').addEventListener('click', () => { clearPlayer(); show('home'); });
+  $('btnTools').addEventListener('click', () => $('player').classList.toggle('tools-off'));
+  // Tam ekranda ayar çubuğu gizlenir, egzersiz alanı tamamen açılır (Ayarlar ile geri getirilebilir)
+  document.addEventListener('fullscreenchange', () => {
+    $('player').classList.toggle('tools-off', !!document.fullscreenElement);
+  });
   $('btnFull').addEventListener('click', () => {
     if (document.fullscreenElement) { document.exitFullscreen(); return; }
     const el = $('player');
