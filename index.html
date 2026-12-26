@@ -11,79 +11,305 @@
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 18px; }
   body { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
-  #menu { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; }
-  #menu h1 { margin: 0 0 8px; font-size: 28px; font-weight: 600; }
-  #menu img { width: 96px; height: 96px; border-radius: 20px; margin-bottom: 8px; }
-  button { width: min(320px, 90%); padding: 18px; font-size: 18px; border: 0; border-radius: 14px; background: #2d6cdf; color: #fff; cursor: pointer; }
+  .screen { display: none; height: 100%; flex-direction: column; }
+  .screen.active { display: flex; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #1b1b1b; min-height: 60px; }
+  header .title { flex: 1; margin: 0; font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button { font: inherit; border: 0; border-radius: 12px; background: #2d6cdf; color: #fff; padding: 12px 16px; cursor: pointer; }
   button:active { opacity: .8; }
-  #player { display: none; height: 100%; flex-direction: column; }
-  #bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #1b1b1b; }
-  #bar span { font-size: 16px; }
-  #bar button { width: auto; padding: 10px 16px; font-size: 16px; background: #444; }
-  #stage { flex: 1; position: relative; }
-  #stage ruffle-player, #stage video { width: 100%; height: 100%; display: block; background: #000; }
+  button.ghost { background: #3a3a3a; }
+  button.warn { background: #a33a3a; }
+  button:disabled { opacity: .4; }
+  .timerLabel { font-variant-numeric: tabular-nums; font-size: 18px; color: #ffd166; min-width: 70px; text-align: right; }
+  .grid { flex: 1; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px; align-content: start; }
+  .grid button { min-height: 84px; font-size: 17px; line-height: 1.3; text-align: center; }
+  .grid button.empty { background: #2a2a2a; color: #777; }
+  .bottom { padding: 12px 14px; display: flex; gap: 10px; }
+  .bottom button { flex: 1; font-size: 18px; padding: 14px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; background: #1b1b1b; border-top: 1px solid #333; }
+  .toolbar button { padding: 10px 14px; font-size: 16px; }
+  .toolbar .label { font-size: 15px; color: #aaa; }
+  .toolbar input[type=range] { flex: 1; min-width: 120px; }
+  #stage { flex: 1; position: relative; overflow: auto; background: #000; }
+  #zoomBox { width: 100%; height: 100%; transform-origin: 0 0; }
+  #zoomBox > * { width: 100%; height: 100%; display: block; }
+  video { background: #000; }
+  .editList { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .editRow { background: #1a1a1a; padding: 10px; border-radius: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .editRow b { font-size: 16px; color: #ccc; }
+  .editRow input { font: inherit; padding: 12px; border-radius: 10px; border: 1px solid #444; background: #111; color: #eee; width: 100%; }
+  .note { font-size: 15px; color: #aaa; padding: 0 14px 10px; }
 </style>
 </head>
 <body>
-<div id="menu">
-  <img src="icon-192.png" alt="">
-  <button data-swf="HEM (1).swf" data-title="Hızlı Okuma Egzersizleri">Egzersizler</button>
-  <button data-video="video.mp4" data-title="Video">Video</button>
-</div>
-<div id="player">
-  <div id="bar"><span id="title"></span><button id="back">Geri</button></div>
-  <div id="stage"></div>
-</div>
+
+<!-- ANA EKRAN: 12 bölüm -->
+<section id="home" class="screen active">
+  <header>
+    <h1 class="title">HEM</h1>
+    <span class="timerLabel" data-timer></span>
+  </header>
+  <div class="grid" id="grid"></div>
+  <div class="bottom">
+    <button class="ghost" id="btnVideo">Video</button>
+    <button id="btnEdit">Düzenle</button>
+  </div>
+</section>
+
+<!-- DÜZENLEME EKRANI -->
+<section id="editor" class="screen">
+  <header>
+    <button class="ghost" id="btnEditBack">Geri</button>
+    <h1 class="title">Bölümleri Düzenle</h1>
+  </header>
+  <p class="note">Ad: menüde görünen yazı. Dosya: GitHub'daki SWF veya MP4 dosyasının adı (örn. set2.swf). Dosya boşsa bölüm kapalı görünür.</p>
+  <div class="editList" id="editList"></div>
+  <div class="bottom">
+    <button class="ghost" id="btnReset">Varsayılana dön</button>
+    <button id="btnSave">Kaydet</button>
+  </div>
+</section>
+
+<!-- OYNATICI EKRANI -->
+<section id="player" class="screen">
+  <header>
+    <button class="ghost" id="btnBack">Geri</button>
+    <h1 class="title" id="title"></h1>
+    <span class="timerLabel" data-timer></span>
+  </header>
+  <div id="stage"><div id="zoomBox"></div></div>
+  <div class="toolbar">
+    <span class="label">Ses</span>
+    <input type="range" id="vol" min="0" max="100" value="100">
+    <button class="ghost" id="zOut">A−</button>
+    <button class="ghost" id="zIn">A+</button>
+    <button class="ghost" id="zReset">100%</button>
+    <span class="label">Süre:</span>
+    <button class="ghost tm" data-min="10">10</button>
+    <button class="ghost tm" data-min="25">25</button>
+    <button class="ghost tm" data-min="50">50</button>
+    <button class="ghost tm" data-min="75">75</button>
+    <button class="ghost tm" data-min="100">100</button>
+    <button class="ghost tm" data-min="120">120</button>
+    <button class="warn" id="tStop">Durdur</button>
+  </div>
+</section>
+
 <script src="ruffle.js"></script>
 <script>
+  const DEFAULT_SECTIONS = [
+    { name: 'Hızlı Okuma Egzersizleri', file: 'HEM (1).swf' },
+    { name: 'Yanal ve Dikey Görüş Alanı', file: 'set2.swf' },
+    { name: 'Okuma Metinleri', file: 'set3.swf' },
+    { name: 'İletişim ve Kişisel İmaj', file: 'set4.swf' },
+    { name: 'Deprem, Tiyatro ve Sporda Fanatizm', file: 'set5.swf' },
+    { name: 'Beslenme, Uyku ve Meslek Seçimi', file: 'set6.swf' },
+    { name: 'Astroloji, Çanakkale ve Bilgi Teknolojileri', file: 'set7.swf' },
+    { name: 'Dünyanın Yedi Harikası, Kalıtım ve Pamukkale', file: 'set8.swf' },
+    { name: 'Piramitler, Orhun Yazıtları ve Fotosentez', file: 'set9.swf' },
+    { name: 'Yunus Emre, Tezhip, Cirit ve Pusula', file: 'set10.swf' },
+    { name: 'Gençlik, Hunlar Devrinde Sanat ve Empati', file: 'set11.swf' },
+    { name: 'Bölüm 12', file: '' }
+  ];
+  const KEY_SECTIONS = 'hem-bolumler';
+  const KEY_VOL = 'hem-ses';
+
+  const $ = id => document.getElementById(id);
+  const screens = { home: $('home'), editor: $('editor'), player: $('player') };
   const ruffle = window.RufflePlayer.newest();
-  const menu = document.getElementById('menu');
-  const player = document.getElementById('player');
-  const stage = document.getElementById('stage');
-  const title = document.getElementById('title');
-  let current = null;
 
-  function open(swf, name) {
-    menu.style.display = 'none';
-    player.style.display = 'flex';
-    title.textContent = name;
-    if (current) current.remove();
-    current = ruffle.createPlayer();
-    current.style.width = '100%';
-    current.style.height = '100%';
-    stage.appendChild(current);
-    current.load({ url: swf, autoplay: 'on', unmuteOverlay: 'hidden', letterbox: 'on', backgroundColor: '#000' });
+  let sections = loadSections();
+  let current = null;      // açık oynatıcı (ruffle veya video)
+  let zoom = 1;
+  let timerEnd = null, timerId = null, audioCtx = null;
+
+  // ---------- Veri ----------
+  function loadSections() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY_SECTIONS));
+      if (Array.isArray(s) && s.length === 12) return s;
+    } catch (e) {}
+    return DEFAULT_SECTIONS.map(x => ({ ...x }));
+  }
+  function saveSections() { localStorage.setItem(KEY_SECTIONS, JSON.stringify(sections)); }
+
+  // ---------- Ekran geçişi ----------
+  function show(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
   }
 
-  function openVideo(src, name) {
-    menu.style.display = 'none';
-    player.style.display = 'flex';
-    title.textContent = name;
-    if (current) current.remove();
-    current = document.createElement('video');
-    current.src = src;
-    current.controls = true;
-    current.playsInline = true;
-    current.setAttribute('playsinline', '');
-    current.preload = 'metadata';
-    stage.appendChild(current);
-    current.play().catch(() => {});
+  // ---------- Ana ekran ----------
+  function renderHome() {
+    const grid = $('grid');
+    grid.innerHTML = '';
+    sections.forEach((sec, i) => {
+      const b = document.createElement('button');
+      const hasFile = !!sec.file.trim();
+      b.className = hasFile ? '' : 'empty';
+      b.textContent = hasFile ? sec.name : (i + 1) + '. bölüm (boş)';
+      b.disabled = !hasFile;
+      b.addEventListener('click', () => openSection(i));
+      grid.appendChild(b);
+    });
   }
 
-  function close() {
-    if (current) { if (current.tagName === 'VIDEO') current.pause(); current.remove(); current = null; }
-    player.style.display = 'none';
-    menu.style.display = 'flex';
+  // ---------- Oynatıcı ----------
+  function clearPlayer() {
+    if (current) {
+      if (current.tagName === 'VIDEO') current.pause();
+      current.remove();
+      current = null;
+    }
+    $('zoomBox').innerHTML = '';
   }
 
-  document.querySelectorAll('button[data-swf]').forEach(b =>
-    b.addEventListener('click', () => open(b.dataset.swf, b.dataset.title)));
-  document.querySelectorAll('button[data-video]').forEach(b =>
-    b.addEventListener('click', () => openVideo(b.dataset.video, b.dataset.title)));
-  document.getElementById('back').addEventListener('click', close);
+  function openFile(file, title) {
+    clearPlayer();
+    $('title').textContent = title;
+    zoom = 1; applyZoom();
+    show('player');
+    const box = $('zoomBox');
+    if (/\.mp4$/i.test(file)) {
+      const v = document.createElement('video');
+      v.src = file; v.controls = true; v.playsInline = true; v.preload = 'metadata';
+      box.appendChild(v);
+      current = v;
+      v.volume = $('vol').value / 100;
+      v.play().catch(() => {});
+    } else {
+      const p = ruffle.createPlayer();
+      box.appendChild(p);
+      current = p;
+      p.load({ url: file, autoplay: 'on', unmuteOverlay: 'hidden', letterbox: 'on', backgroundColor: '#000' });
+      // Ruffle ses seviyesini yükleme sonrası uygula
+      [300, 1200, 3000].forEach(ms => setTimeout(applyVolume, ms));
+    }
+  }
 
+  function openSection(i) {
+    const sec = sections[i];
+    openFile(sec.file, sec.name);
+  }
+
+  function applyVolume() {
+    const v = $('vol').value / 100;
+    if (!current) return;
+    if (current.tagName === 'VIDEO') current.volume = v;
+    else { try { current.volume = v; } catch (e) {} }
+  }
+
+  $('vol').addEventListener('input', () => {
+    localStorage.setItem(KEY_VOL, $('vol').value);
+    applyVolume();
+  });
+
+  // ---------- Yakınlaştırma ----------
+  function applyZoom() {
+    $('zoomBox').style.transform = 'scale(' + zoom + ')';
+    $('zReset').textContent = Math.round(zoom * 100) + '%';
+  }
+  $('zIn').addEventListener('click', () => { zoom = Math.min(3, +(zoom + 0.25).toFixed(2)); applyZoom(); });
+  $('zOut').addEventListener('click', () => { zoom = Math.max(1, +(zoom - 0.25).toFixed(2)); applyZoom(); });
+  $('zReset').addEventListener('click', () => { zoom = 1; applyZoom(); });
+
+  // ---------- Zamanlayıcı ----------
+  function fmt(ms) {
+    const s = Math.ceil(ms / 1000);
+    const m = Math.floor(s / 60), r = s % 60;
+    return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+  function setLabels(text) {
+    document.querySelectorAll('[data-timer]').forEach(el => el.textContent = text);
+  }
+  function tick() {
+    if (!timerEnd) return;
+    const left = timerEnd - Date.now();
+    if (left <= 0) {
+      timerEnd = null; clearInterval(timerId); timerId = null;
+      setLabels('Süre doldu!');
+      alarm();
+      setTimeout(() => { if (!timerEnd) setLabels(''); }, 15000);
+      return;
+    }
+    setLabels(fmt(left));
+  }
+  function startTimer(min) {
+    // ses bağlamını kullanıcı dokunuşunda açıyoruz ki alarm çalsın
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      audioCtx.resume();
+    } catch (e) {}
+    timerEnd = Date.now() + min * 60000;
+    clearInterval(timerId);
+    timerId = setInterval(tick, 500);
+    tick();
+  }
+  function stopTimer() {
+    timerEnd = null; clearInterval(timerId); timerId = null;
+    setLabels('');
+  }
+  function alarm() {
+    if (navigator.vibrate) navigator.vibrate([600, 200, 600, 200, 600]);
+    if (!audioCtx) return;
+    for (let k = 0; k < 3; k++) {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.frequency.value = 880;
+      o.connect(g); g.connect(audioCtx.destination);
+      const t = audioCtx.currentTime + k * 0.6;
+      g.gain.setValueAtTime(0.3, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      o.start(t); o.stop(t + 0.5);
+    }
+  }
+  document.querySelectorAll('.tm').forEach(b =>
+    b.addEventListener('click', () => startTimer(+b.dataset.min)));
+  $('tStop').addEventListener('click', stopTimer);
+
+  // ---------- Düzenleme ----------
+  function renderEditor() {
+    const list = $('editList');
+    list.innerHTML = '';
+    sections.forEach((sec, i) => {
+      const row = document.createElement('div');
+      row.className = 'editRow';
+      row.innerHTML =
+        '<b>' + (i + 1) + '. bölüm</b>' +
+        '<input data-i="' + i + '" data-k="name" placeholder="Bölüm adı" value="">' +
+        '<input data-i="' + i + '" data-k="file" placeholder="Dosya adı (örn. set2.swf)" value="">';
+      list.appendChild(row);
+      row.querySelector('[data-k="name"]').value = sec.name;
+      row.querySelector('[data-k="file"]').value = sec.file;
+    });
+  }
+  $('btnEdit').addEventListener('click', () => { renderEditor(); show('editor'); });
+  $('btnEditBack').addEventListener('click', () => show('home'));
+  $('btnSave').addEventListener('click', () => {
+    document.querySelectorAll('#editList input').forEach(inp => {
+      const i = +inp.dataset.i;
+      sections[i][inp.dataset.k] = inp.value.trim();
+    });
+    saveSections();
+    renderHome();
+    show('home');
+  });
+  $('btnReset').addEventListener('click', () => {
+    if (!confirm('Tüm bölümler varsayılan hale dönsün mü?')) return;
+    sections = DEFAULT_SECTIONS.map(x => ({ ...x }));
+    saveSections();
+    renderEditor();
+  });
+
+  // ---------- Video ve geri ----------
+  $('btnVideo').addEventListener('click', () => openFile('video.mp4', 'Video'));
+  $('btnBack').addEventListener('click', () => { clearPlayer(); show('home'); });
+
+  // ---------- Başlangıç ----------
+  $('vol').value = localStorage.getItem(KEY_VOL) || 100;
+  renderHome();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
