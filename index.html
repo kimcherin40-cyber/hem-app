@@ -93,6 +93,7 @@
     <button class="ghost tm" data-min="75">75</button>
     <button class="ghost tm" data-min="100">100</button>
     <button class="ghost tm" data-min="120">120</button>
+    <button class="ghost" id="btnFull">Tam ekran</button>
     <button class="warn" id="tStop">Durdur</button>
   </div>
 </section>
@@ -306,6 +307,11 @@
   // ---------- Video ve geri ----------
   $('btnVideo').addEventListener('click', () => openFile('video.mp4', 'Video'));
   $('btnBack').addEventListener('click', () => { clearPlayer(); show('home'); });
+  $('btnFull').addEventListener('click', () => {
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    const el = $('player');
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  });
 
   // ---------- Başlangıç ----------
   $('vol').value = localStorage.getItem(KEY_VOL) || 100;
